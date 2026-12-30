@@ -1,0 +1,55 @@
+name: San Ve Xe An Phu Quy 24/24
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      test_date:
+        description: 'Ngay test tuy chon (YYYY-MM-DD, de trong chay theo config.json)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  check-tickets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Restore state cache
+        uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: apq-state-${{ github.run_id }}
+          restore-keys: |
+            apq-state-
+
+      - name: Check tickets and notify Telegram
+        env:
+          TZ: Asia/Ho_Chi_Minh
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -n "${{ github.event.inputs.test_date }}" ]; then
+            node monitor.mjs --date="${{ github.event.inputs.test_date }}" --once
+          else
+            node monitor.mjs --once
+          fi
+
+      - name: Save state cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: apq-state-${{ github.run_id }}
