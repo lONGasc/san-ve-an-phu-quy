@@ -35,7 +35,7 @@ jobs:
           restore-keys: |
             apq-state-
 
-      - name: Check tickets and notify Telegram
+      - name: Check tickets (every 2.5 min) and notify Telegram
         env:
           TZ: Asia/Ho_Chi_Minh
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -44,6 +44,11 @@ jobs:
           if [ -n "${{ github.event.inputs.test_date }}" ]; then
             node monitor.mjs --date="${{ github.event.inputs.test_date }}" --once
           else
+            echo "=== Vong quet 1 ==="
+            node monitor.mjs --once
+            echo "=== Nghi 150 giay (2.5 phut) truoc vong quet 2 ==="
+            sleep 150
+            echo "=== Vong quet 2 ==="
             node monitor.mjs --once
           fi
 
