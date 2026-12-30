@@ -82,7 +82,25 @@ function saveState(state) {
 }
 
 function nowStr() {
-  return new Date().toLocaleString('vi-VN', { hour12: false });
+  return new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
+}
+
+function getVietnamDateTimeParts() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date());
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  return {
+    dateKey: `${map.year}-${map.month}-${map.day}`,
+    hour: Number(map.hour),
+    minute: Number(map.minute),
+  };
 }
 
 function formatDateVN(isoDate) {
@@ -516,6 +534,40 @@ async function runCheck(config, cliOverrides = {}) {
     }
   } else {
     console.log('💤 Chưa có vé trống mới cần thông báo.');
+
+    const reportHour = Number(config.dailyReportHourVN);
+    if (!cliOverrides.dates && Number.isFinite(reportHour) && reportHour >= 0 && reportHour <= 23) {
+      const vnNow = getVietnamDateTimeParts();
+      if (vnNow.hour >= reportHour && state.lastDailyReportDate !== vnNow.dateKey) {
+        const routeNames = routes.map((r) => r.name).join(', ');
+        const dateRange =
+          dates.length > 1
+            ? `${formatDateVN(dates[0])} – ${formatDateVN(dates[dates.length - 1])} (${dates.length} ngày)`
+            : dates.length === 1
+              ? formatDateVN(dates[0])
+              : 'Chưa cấu hình';
+        const dailyMsg = [
+          `🕕 <b>BÁO CÁO ĐỊNH KỲ ${String(reportHour).padStart(2, '0')}:00 — SĂN VÉ AN PHÚ QUÝ</b>`,
+          `🕒 Lúc: ${escapeHtml(nowStr())} (giờ VN)`,
+          `✅ Tool vẫn đang chạy tự động 24/24 (${config.checkIntervalMinutes || 2.5} phút/lần).`,
+          `📍 Tuyến: ${escapeHtml(routeNames)}`,
+          `📅 Khoảng ngày: ${escapeHtml(dateRange)}`,
+          `⏳ Trạng thái: Hiện vẫn chưa có vé trống mở bán mới.`,
+        ].join('\n');
+
+        console.log(`\n🕕 Đã đến ${reportHour}:00 giờ VN và chưa có vé — gửi báo cáo định kỳ hằng ngày...`);
+        try {
+          const sent = await sendTelegramMessage(config, dailyMsg);
+          if (sent) {
+            state.lastDailyReportDate = vnNow.dateKey;
+            saveState(state);
+            console.log('✅ Đã gửi báo cáo định kỳ 18:00 thành công!');
+          }
+        } catch (err) {
+          console.error(`❌ Gửi báo cáo định kỳ thất bại: ${err.message}`);
+        }
+      }
+    }
   }
 }
 

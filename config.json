@@ -3,7 +3,8 @@
     "botToken": "",
     "chatId": ""
   },
-  "checkIntervalMinutes": 5,
+  "checkIntervalMinutes": 2.5,
+  "dailyReportHourVN": 18,
   "minAvailableSeats": 1,
   "onlyOnlineOpen": true,
   "notifyOnlyOnChange": true,
